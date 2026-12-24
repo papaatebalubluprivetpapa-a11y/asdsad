@@ -1,12 +1,17 @@
-name: Build
-on: [push]
-jobs:
-  build:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: clang -shared -o PremiumBypass.dylib PremiumBypass.m -framework Foundation -arch arm64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dylib
-          path: PremiumBypass.dylib
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+
+static IMP orig_objectForKey;
+static id new_objectForKey(id self, SEL _cmd, NSString *key) {
+    if ([key containsString:@"premium"] || [key containsString:@"Premium"] || [key containsString:@"isPremium"] || [key containsString:@"trial"]) {
+        return @YES;
+    }
+    return ((id(*)(id,SEL,NSString*))orig_objectForKey)(self, _cmd, key);
+}
+
+__attribute__((constructor))
+static void init() {
+    Class cls = [NSUserDefaults class];
+    Method m = class_getInstanceMethod(cls, @selector(objectForKey:));
+    orig_objectForKey = method_setImplementation(m, (IMP)new_objectForKey);
+}
